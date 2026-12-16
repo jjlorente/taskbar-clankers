@@ -61,7 +61,7 @@ It is not a game to play. It is there to look nice, keep you company and keep yo
 You need **Windows 10 or 11 (64-bit)** and **[Claude Code](https://code.claude.com/docs)**, in the terminal,
 the desktop app or VS Code. It takes about a minute and needs no administrator rights.
 
-1. **Download** `TaskbarClankers-0.1.0-x64-setup.exe` from the [latest release](../../releases/latest).
+1. **Download** the installer (`TaskbarClankers-…-x64-setup.exe`) from the [latest release](../../releases/latest).
 
 2. **Run it.** The installer is not signed yet, so Windows may say *"Windows protected your PC"*. Choose
    **More info**, then **Run anyway**.
@@ -71,7 +71,7 @@ the desktop app or VS Code. It takes about a minute and needs no administrator r
    the same release:
 
    ```powershell
-   Get-FileHash .\TaskbarClankers-0.1.0-x64-setup.exe
+   Get-FileHash .\TaskbarClankers-*-x64-setup.exe
    ```
    </details>
 

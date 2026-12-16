@@ -2,7 +2,7 @@
 //!
 //! Reference: https://code.claude.com/docs/en/hooks
 
-use super::{base_name, hook_meta, short, str_field, Adapter};
+use super::{base_name, hook_meta, short, str_field, url_host, Adapter};
 use crate::installer::claude_code::ClaudeCodeInstaller;
 use crate::installer::HookInstaller;
 use crate::model::{AgentEvent, AttentionKind, EventKind, Host, PlanChange, PlanStep, ProcessInfo, StepStatus, ToolKind};
@@ -297,14 +297,18 @@ pub fn plan_change(tool: &str, input: &Value) -> Option<PlanChange> {
 const TRANSCRIPT_TAIL_BYTES: u64 = 256 * 1024;
 pub const NARRATION_CHARS: usize = 140;
 
-/// The latest text the assistant wrote in the current turn ("Now I'll run the
-/// tests..."), read from the end of the transcript. The transcript format is
-/// internal to Claude Code, so anything unexpected simply yields `None`.
 /// Only a local `.jsonl` file: never a network share (opening one would send
 /// the person's Windows credentials to that machine) or a device.
 fn is_local_transcript(p: &str) -> bool {
+    #[cfg(windows)]
+    use std::path::{Component, Prefix};
     let path = std::path::Path::new(p);
-    !p.starts_with("\\\\") && !p.starts_with("//") && path.is_absolute() && path.extension().is_some_and(|e| e.eq_ignore_ascii_case("jsonl"))
+    // The path as Windows reads it, whatever mix of bars it is written with.
+    #[cfg(windows)]
+    if !matches!(path.components().next(), Some(Component::Prefix(x)) if matches!(x.kind(), Prefix::Disk(_))) {
+        return false;
+    }
+    path.is_absolute() && path.extension().is_some_and(|e| e.eq_ignore_ascii_case("jsonl"))
 }
 
 /// The last part of a transcript, in whole lines.
@@ -377,6 +381,9 @@ fn is_prompt(content: &Value) -> bool {
     }
 }
 
+/// The latest text the assistant wrote in the current turn ("Now I'll run the
+/// tests..."), read from the end of the transcript. The transcript format is
+/// internal to Claude Code, so anything unexpected simply yields `None`.
 pub fn latest_assistant_text(path: &std::path::Path) -> Option<String> {
     let text = transcript_tail(path)?;
     for line in text.lines().rev() {
@@ -473,18 +480,13 @@ fn tool_detail(name: &str, input: &Value) -> Option<String> {
         ToolKind::Edit | ToolKind::Read => s("file_path").or_else(|| s("notebook_path")).map(base_name),
         ToolKind::Search => s("pattern").or_else(|| s("query")).map(|p| short(p, 40)),
         ToolKind::Shell => s("description").or_else(|| s("command")).map(|c| short(c, 48)),
-        ToolKind::Web => s("url").map(domain).or_else(|| s("query").map(|q| short(q, 40))),
+        ToolKind::Web => s("url").map(url_host).or_else(|| s("query").map(|q| short(q, 40))),
         ToolKind::Agent => s("description").or_else(|| s("subagent_type")).map(|d| short(d, 40)),
         ToolKind::Mcp => name.strip_prefix("mcp__").and_then(|r| r.split("__").next()).map(str::to_string),
         ToolKind::Skill => s("skill").or_else(|| s("command")).map(|d| short(d, 40)),
         _ => None,
     };
     detail.filter(|d| !d.is_empty())
-}
-
-fn domain(url: &str) -> String {
-    let rest = url.split("://").nth(1).unwrap_or(url);
-    rest.split(['/', '?', '#']).next().unwrap_or(rest).to_string()
 }
 
 #[cfg(test)]
@@ -795,6 +797,10 @@ mod tests {
 
     #[test]
     fn transcripts_are_read_only_from_local_files() {
+        #[cfg(windows)]
+        for share in [r"\\host\share\x.jsonl", "//host/share/x.jsonl", r"\/host/share/x.jsonl", r"/\host\share\x.jsonl", r"\\?\UNC\host\share\x.jsonl", r"\\.\pipe\x.jsonl", r"\\?\C:\x.jsonl", r"\x.jsonl", "C:x.jsonl"] {
+            assert!(!is_local_transcript(share), "{share}");
+        }
         assert!(is_local_transcript("C:\\Users\\a\\.claude\\projects\\p\\s.jsonl"));
         assert!(!is_local_transcript("\\\\evil-host\\share\\s.jsonl"));
         assert!(!is_local_transcript("//evil-host/share/s.jsonl"));

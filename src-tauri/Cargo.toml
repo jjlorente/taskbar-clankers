@@ -1,6 +1,6 @@
 [package]
 name = "taskbar-clankers"
-version = "0.1.0"
+version = "0.1.1"
 description = "A tiny pixel office above the Windows taskbar that shows your AI coding sessions"
 edition = "2021"
 license = "MIT"

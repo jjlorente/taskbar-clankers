@@ -5,7 +5,7 @@
 //! to the running app. It never prints anything and always exits 0, so it can
 //! never change or block what the AI tool does, even when the app is closed.
 
-use crate::adapters::META_KEY;
+use crate::adapters::{url_host, META_KEY};
 use crate::runtime::{now_ms, read_runtime};
 use serde_json::{json, Map, Value};
 use std::io::{Read, Write};
@@ -148,6 +148,7 @@ fn keep_input(input: &mut Map<String, Value>) {
                 numbers.retain(Value::is_number);
             }
             ("command", Value::String(c)) => *c = command_name(c),
+            ("url", Value::String(u)) => *u = url_host(u),
             ("file_path" | "notebook_path", _) => shorten(v, MAX_PATH_CHARS),
             _ => shorten(v, MAX_TEXT_CHARS),
         }
@@ -243,13 +244,14 @@ mod tests {
             "background_tasks": [{"command": S}, {"command": S}],
             "tool_input": {
                 "file_path": "a.rs", "content": S, "new_source": S, "old_string": S, "new_string": S, "edits": [S], "any_mcp_argument": S,
-                "description": "Deploy", "command": format!("deploy --key {S}"), "query": {"nested": S},
+                "description": "Deploy", "command": format!("deploy --key {S}"), "query": {"nested": S}, "url": format!("https://me:{S}@example.com/{S}?key={S}"),
                 "items": [{"content": "Update the dependencies", "status": "in_progress", "notes": S}, S], "done": [1, S]
             }
         }));
         assert!(!v.to_string().contains(S), "{v}");
         assert_eq!(v["tool_input"]["file_path"], "a.rs");
         assert_eq!(v["tool_input"]["description"], "Deploy");
+        assert_eq!(v["tool_input"]["url"], "example.com");
         assert_eq!(v["tool_input"]["items"][0], json!({"content": "Update the dependencies", "status": "in_progress"}));
         assert_eq!(v["background_tasks"], 2);
         let long = sent(json!({"hook_event_name": "PostToolUseFailure", "error": "é".repeat(5000)}));

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.1
+
+- Web addresses are cut to the site's name before leaving the hook, so a user or password written in one can't
+  show up in a bubble.
+- Session transcripts on network shares are refused however the path is written.
+
 ## 0.1.0
 
 First version.

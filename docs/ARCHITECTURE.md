@@ -115,7 +115,8 @@ it to both.
   answers its name and version).
 - The helper only sends the app the fields it needs, shortened (the lists are at the top of
   `hook_cli.rs`), and a few known environment variables. Prompts, file contents, tool results and the
-  arguments of commands are not among them: of a command without a description, only its name is sent.
+  arguments of commands are not among them: of a command without a description, only its name is sent; of a web address,
+  only the site.
 - The sentence in the bubble comes from the end of the session's transcript, which Claude Code already
   keeps on the computer. It is kept in memory only.
 - `app.log` records starts, errors and changes of settings. Only with `CLANKERS_DEBUG=1` does it also

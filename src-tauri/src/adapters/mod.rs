@@ -89,6 +89,25 @@ pub fn hook_meta(payload: &Value, agent_names: &[&str], now_ms: u64) -> HookMeta
     HookMeta { ts_ms, process }
 }
 
+/// "example.com" or "localhost:3000" from an address. Never what may come with
+/// it (user, password, path or query); empty when it isn't clear.
+pub fn url_host(url: &str) -> String {
+    let rest = url.split_once("://").map_or(url, |(_, rest)| rest);
+    let authority = rest.split(['/', '\\', '?', '#']).next().unwrap_or("");
+    let host = authority.rsplit('@').next().unwrap_or("");
+    let (name, port) = match host.rsplit_once(':') {
+        Some((name, port)) if !host.ends_with(']') => (name, port),
+        _ => (host, ""),
+    };
+    let ipv6 = name.starts_with('[') && name.ends_with(']') && name[1..name.len() - 1].chars().all(|c| c.is_ascii_hexdigit() || c == ':' || c == '.');
+    let named = !name.is_empty() && name.chars().all(|c| c.is_alphanumeric() || "-._".contains(c));
+    if (ipv6 || named) && port.chars().all(|c| c.is_ascii_digit()) {
+        host.to_string()
+    } else {
+        String::new()
+    }
+}
+
 /// Non-empty string field.
 pub fn str_field<'a>(v: &'a Value, key: &str) -> Option<&'a str> {
     v.get(key).and_then(Value::as_str).filter(|s| !s.trim().is_empty())
@@ -132,6 +151,26 @@ mod tests {
         assert_eq!(base_name("C:\\Users\\me\\proj"), "proj");
         assert_eq!(base_name("/home/me/proj/"), "proj");
         assert_eq!(base_name("file.rs"), "file.rs");
+    }
+
+    #[test]
+    fn only_the_host_of_an_address_is_shown() {
+        for (url, host) in [
+            ("https://example.com/a?b#c", "example.com"),
+            ("http://localhost:3000/x", "localhost:3000"),
+            ("http://[::1]:8080/", "[::1]:8080"),
+            ("example.com/page", "example.com"),
+            ("https://user:SECRET@example.com/x", "example.com"),
+            ("https://SECRET@example.com", "example.com"),
+            ("https://a@b:SECRET@example.com:8443/x", "example.com:8443"),
+            ("user:SECRET@example.com", "example.com"),
+            // A password with a bar in it: nothing here is safe to show.
+            ("https://user:SEC/RET@example.com", ""),
+            ("https://user:SEC?RET@example.com", ""),
+            ("", ""),
+        ] {
+            assert_eq!(url_host(url), host, "{url}");
+        }
     }
 
     #[test]
